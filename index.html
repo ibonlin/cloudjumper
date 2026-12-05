@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="tr" data-theme="city">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#232F3E">
+<title>Cloud Jumper: Sıfır Kesinti</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Baloo+2:wght@600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body class="player">
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></symbol>
+  <symbol id="i-vol" viewBox="0 0 24 24"><path d="M11 4.7a.7.7 0 0 0-1.2-.5L6.41 7.59A1.4 1.4 0 0 1 5.42 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.42a1.4 1.4 0 0 1 1 .41l3.38 3.39a.7.7 0 0 0 1.2-.5z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.36 18.36a9 9 0 0 0 0-12.72"/></symbol>
+  <symbol id="i-vol-x" viewBox="0 0 24 24"><path d="M11 4.7a.7.7 0 0 0-1.2-.5L6.41 7.59A1.4 1.4 0 0 1 5.42 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.42a1.4 1.4 0 0 1 1 .41l3.38 3.39a.7.7 0 0 0 1.2-.5z"/><line x1="22" x2="16" y1="9" y2="15"/><line x1="16" x2="22" y1="9" y2="15"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><polygon points="6 3 20 12 6 21 6 3"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><rect x="14" y="4" width="4" height="16" rx="1"/><rect x="6" y="4" width="4" height="16" rx="1"/></symbol>
+  <symbol id="i-reset" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></symbol>
+  <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/><path d="m15 5 4 4"/></symbol>
+  <symbol id="i-ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+  <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></symbol>
+  <symbol id="i-zap" viewBox="0 0 24 24"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><rect width="14" height="20" x="5" y="2" rx="2"/><path d="M12 18h.01"/></symbol>
+  <symbol id="i-gamepad" viewBox="0 0 24 24"><line x1="6" x2="10" y1="12" y2="12"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="15" x2="15.01" y1="13" y2="13"/><line x1="18" x2="18.01" y1="11" y2="11"/><rect width="20" height="12" x="2" y="6" rx="2"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></symbol>
+  <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></symbol>
+  <defs>
+    <linearGradient id="mc-cape" gradientUnits="userSpaceOnUse" x1="0" y1="-10" x2="-36" y2="14"><stop offset="0" stop-color="#FFB23D"/><stop offset="1" stop-color="#E37F00"/></linearGradient>
+    <radialGradient id="mc-body" gradientUnits="userSpaceOnUse" cx="0" cy="2" r="30" fx="-6" fy="-12"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".55" stop-color="#F2FAFF"/><stop offset="1" stop-color="#C9E6F5"/></radialGradient>
+  </defs>
+  <symbol id="mascot" viewBox="-40 -25 74 50">
+    <path d="M-2 -10 C-16 -13 -28 -2 -38 10 L-30 11.6 L-33 14 C-22 13.5 -10 10 -1 6Z" fill="url(#mc-cape)"/>
+    <path d="M-6 -6 C-16 -5 -24 4 -30 11.6 C-20 8 -12 6 -5 3Z" fill="#964600" fill-opacity=".35"/>
+    <g fill="#0089AE"><circle cx="0" cy="-5" r="16.9"/><circle cx="-10" cy="4" r="13.9"/><circle cx="10" cy="4" r="13.9"/><circle cx="0" cy="9" r="13.9"/><circle cx="-16" cy="9" r="8.9"/><circle cx="16" cy="9" r="8.9"/></g>
+    <g fill="url(#mc-body)"><circle cx="0" cy="-5" r="14.5"/><circle cx="-10" cy="4" r="11.5"/><circle cx="10" cy="4" r="11.5"/><circle cx="0" cy="9" r="11.5"/><circle cx="-16" cy="9" r="6.5"/><circle cx="16" cy="9" r="6.5"/></g>
+    <ellipse cx="-7" cy="-13" rx="4.5" ry="2.6" transform="rotate(-28.6 -7 -13)" fill="#fff" fill-opacity=".95"/>    <g fill="#16202E"><ellipse cx="-5.5" cy="-2" rx="3.2" ry="4"/><ellipse cx="6.5" cy="-2" rx="3.2" ry="4"/></g>
+    <g fill="#fff"><circle cx="-6.5" cy="-3.6" r="1.3"/><circle cx="-4.3" cy="-.6" r=".6"/><circle cx="5.5" cy="-3.6" r="1.3"/><circle cx="7.7" cy="-.6" r=".6"/></g>
+    <path d="M4.06 4.82 A4 4 0 0 1 -3.06 4.82" fill="none" stroke="#16202E" stroke-width="1.6" stroke-linecap="round"/>
+    <g fill="#FF7896" fill-opacity=".5"><ellipse cx="-11.5" cy="4" rx="3" ry="2"/><ellipse cx="12.5" cy="4" rx="3" ry="2"/></g>
+  </symbol>
+  <symbol id="scene" viewBox="0 0 400 250">
+    <defs>
+      <linearGradient id="sg-storm" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2A0A10"/><stop offset="1" stop-color="#6B1118"/></linearGradient>
+      <linearGradient id="sg-pit" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#D13212" stop-opacity="0"/><stop offset="1" stop-color="#D13212" stop-opacity=".55"/></linearGradient>
+      <linearGradient id="sg-rack" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#33465F"/><stop offset="1" stop-color="#1F2B3B"/></linearGradient>
+    </defs>
+    <rect width="400" height="58" fill="url(#sg-storm)"/>
+    <g fill="#7A141C"><circle cx="20" cy="56" r="20"/><circle cx="70" cy="60" r="24"/><circle cx="125" cy="55" r="18"/><circle cx="175" cy="61" r="25"/><circle cx="235" cy="56" r="20"/><circle cx="290" cy="61" r="24"/><circle cx="345" cy="55" r="19"/><circle cx="392" cy="60" r="22"/></g>
+    <path d="M262 4 L252 26 L262 26 L250 50" fill="none" stroke="#FFE9B0" stroke-width="2.5" stroke-linejoin="round"/>
+    <rect x="0" y="200" width="400" height="50" fill="url(#sg-pit)"/>
+    <g>
+      <rect x="-10" y="196" width="118" height="60" fill="url(#sg-rack)"/><rect x="-10" y="196" width="118" height="4" fill="#FF9900"/>
+      <rect x="166" y="168" width="160" height="90" fill="url(#sg-rack)"/><rect x="166" y="168" width="160" height="4" fill="#FF9900"/>
+      <rect x="226" y="180" width="40" height="17" rx="5" fill="#FF9900" fill-opacity=".16"/>
+      <text x="246" y="193" text-anchor="middle" font-family="Barlow Condensed,Arial Narrow,sans-serif" font-weight="700" font-size="12" fill="#FF9900">EC2</text>
+      <g fill="#FFFFFF" fill-opacity=".05"><rect x="172" y="206" width="148" height="10"/><rect x="172" y="224" width="148" height="10"/><rect x="0" y="214" width="100" height="10"/><rect x="0" y="232" width="100" height="10"/></g>
+      <g fill="#36E06A"><rect x="177" y="209" width="3" height="3"/><rect x="177" y="227" width="3" height="3"/><rect x="5" y="217" width="3" height="3"/></g>
+      <rect x="360" y="214" width="60" height="44" fill="url(#sg-rack)"/><rect x="360" y="214" width="60" height="4" fill="#FF9900"/>
+    </g>
+    <path d="M198 160 l6 -6 l6 6z" fill="#00A1C9"/>
+  </symbol>
+</svg>
+
+<div id="app">
+  <div class="world" aria-hidden="true">
+    <svg class="storm" viewBox="0 0 400 96" preserveAspectRatio="xMidYMin slice">
+      <defs><linearGradient id="w-storm" x1="0" y1="0" x2="0" y2="1"><stop class="ws-a" offset="0" stop-color="#2A0A10"/><stop class="ws-b" offset="1" stop-color="#6B1118"/></linearGradient></defs>
+      <rect width="400" height="58" fill="url(#w-storm)"/>
+      <g class="ws-puff" fill="#7A141C"><circle cx="18" cy="56" r="22"/><circle cx="68" cy="62" r="26"/><circle cx="122" cy="55" r="20"/><circle cx="172" cy="63" r="27"/><circle cx="232" cy="56" r="21"/><circle cx="288" cy="63" r="26"/><circle cx="344" cy="56" r="20"/><circle cx="394" cy="62" r="24"/></g>
+      <path class="bolt" d="M92 6 L82 30 L92 30 L80 58" fill="none" stroke="#FFE9B0" stroke-width="3" stroke-linejoin="round"/>
+      <path class="bolt b2" d="M312 4 L304 24 L313 24 L302 50" fill="none" stroke="#FFE9B0" stroke-width="3" stroke-linejoin="round"/>
+    </svg>
+    <svg class="drift" style="top:120px;animation-duration:46s" viewBox="0 0 24 24"><use href="#i-cloud"/></svg>
+    <svg class="drift" style="top:300px;animation-duration:62s;animation-delay:-30s;width:70px" viewBox="0 0 24 24"><use href="#i-cloud"/></svg>
+    <svg class="drift" style="top:470px;animation-duration:54s;animation-delay:-12s;width:120px" viewBox="0 0 24 24"><use href="#i-cloud"/></svg>
+    <svg class="skyline" viewBox="0 0 400 140" preserveAspectRatio="xMidYMax slice">
+      <defs><linearGradient id="w-pit" x1="0" y1="0" x2="0" y2="1"><stop class="wp" offset="0" stop-color="#D13212" stop-opacity="0"/><stop class="wp" offset="1" stop-color="#D13212" stop-opacity=".4"/></linearGradient></defs>
+      <rect y="80" width="400" height="60" fill="url(#w-pit)"/>
+      <g class="sky-city">
+        <g fill="#2C365E"><rect x="-4" y="56" width="70" height="90"/><rect x="74" y="84" width="50" height="60"/><rect x="134" y="38" width="88" height="110"/><rect x="230" y="72" width="62" height="80"/><rect x="300" y="50" width="104" height="100"/></g>
+        <g fill="#F4B860"><rect x="-4" y="56" width="70" height="3"/><rect x="74" y="84" width="50" height="3"/><rect x="134" y="38" width="88" height="3"/><rect x="230" y="72" width="62" height="3"/><rect x="300" y="50" width="104" height="3"/></g>
+        <path d="M178 38 V22 M174 26 H182" stroke="#4A5788" stroke-width="2"/><circle class="led" cx="178" cy="21" r="2" fill="#FF6B6B"/>
+        <g fill="#FFD27A"><rect x="6" y="70" width="6" height="8"/><rect x="30" y="70" width="6" height="8"/><rect x="18" y="88" width="6" height="8"/><rect x="42" y="104" width="6" height="8"/><rect x="86" y="96" width="6" height="8"/><rect x="146" y="52" width="6" height="8"/><rect x="170" y="68" width="6" height="8"/><rect x="194" y="52" width="6" height="8"/><rect x="158" y="86" width="6" height="8"/><rect x="206" y="102" width="6" height="8"/><rect x="242" y="86" width="6" height="8"/><rect x="266" y="102" width="6" height="8"/><rect x="314" y="64" width="6" height="8"/><rect x="338" y="80" width="6" height="8"/><rect x="362" y="64" width="6" height="8"/><rect x="386" y="96" width="6" height="8"/></g>
+        <g class="win-blink" fill="#FFD27A"><rect x="102" y="96" width="6" height="8"/><rect x="182" y="102" width="6" height="8"/><rect x="350" y="96" width="6" height="8"/></g>
+        <g fill="#9FD8FF"><rect x="18" y="104" width="6" height="8"/><rect x="146" y="102" width="6" height="8"/><rect x="254" y="86" width="6" height="8"/><rect x="326" y="96" width="6" height="8"/></g>
+      </g>
+      <g class="sky-aws">
+      <g fill="#1C2738"><rect x="-4" y="62" width="96" height="80"/><rect x="138" y="44" width="118" height="100"/><rect x="306" y="74" width="100" height="70"/></g>
+      <g fill="#FF9900" opacity=".85"><rect x="-4" y="62" width="96" height="3"/><rect x="138" y="44" width="118" height="3"/><rect x="306" y="74" width="100" height="3"/></g>
+      <g fill="#FFFFFF" fill-opacity=".04"><rect x="4" y="78" width="80" height="9"/><rect x="4" y="94" width="80" height="9"/><rect x="146" y="60" width="102" height="9"/><rect x="146" y="76" width="102" height="9"/><rect x="146" y="92" width="102" height="9"/><rect x="314" y="90" width="84" height="9"/></g>
+      <g fill="#4BE07A"><rect class="led" x="9" y="81" width="3" height="3"/><rect class="led" x="9" y="97" width="3" height="3"/><rect class="led" x="151" y="63" width="3" height="3"/><rect class="led" x="151" y="79" width="3" height="3"/><rect class="led" x="151" y="95" width="3" height="3"/><rect class="led" x="319" y="93" width="3" height="3"/></g>
+      </g>
+    </svg>
+  </div>
+
+  <section id="v-join" class="view screen">
+    <div class="logo">
+      <div class="hero">
+        <svg class="hero-art" id="j-mascot" viewBox="-46 -30 90 88" data-mood="normal" aria-hidden="true">
+          <defs>
+            <polygon id="jm-star" points="0,-4.8 1.27,-1.75 4.57,-1.48 2.05,0.67 2.82,3.88 0,2.16 -2.82,3.88 -2.05,0.67 -4.57,-1.48 -1.27,-1.75"/>
+            <g id="jm-blk">
+              <rect x="-17" y="0" width="34" height="15" rx="5" fill="#00A1C9"/>
+              <rect x="-15" y="2" width="30" height="4" rx="2" fill="#fff" fill-opacity=".28"/>
+              <g fill="#fff" fill-opacity=".9"><circle cx="-4.5" cy="9" r="3.2"/><circle cx="1" cy="7.2" r="4"/><circle cx="6.5" cy="9" r="3.2"/></g>
+            </g>
+          </defs>
+          <use class="blk b1" href="#jm-blk" y="40"/>
+          <use class="blk b2" href="#jm-blk" y="24"/>
+          <g class="m-fly"><g class="m-bob">
+            <path d="M-2 -10 C-16 -13 -28 -2 -38 10 L-30 11.6 L-33 14 C-22 13.5 -10 10 -1 6Z" fill="url(#mc-cape)"/>
+            <path d="M-6 -6 C-16 -5 -24 4 -30 11.6 C-20 8 -12 6 -5 3Z" fill="#964600" fill-opacity=".35"/>
+            <g fill="#0089AE"><circle cx="0" cy="-5" r="16.9"/><circle cx="-10" cy="4" r="13.9"/><circle cx="10" cy="4" r="13.9"/><circle cx="0" cy="9" r="13.9"/><circle cx="-16" cy="9" r="8.9"/><circle cx="16" cy="9" r="8.9"/></g>
+            <g fill="url(#mc-body)"><circle cx="0" cy="-5" r="14.5"/><circle cx="-10" cy="4" r="11.5"/><circle cx="10" cy="4" r="11.5"/><circle cx="0" cy="9" r="11.5"/><circle cx="-16" cy="9" r="6.5"/><circle cx="16" cy="9" r="6.5"/></g>
+            <ellipse cx="-7" cy="-13" rx="4.5" ry="2.6" transform="rotate(-28.6 -7 -13)" fill="#fff" fill-opacity=".95"/>
+            <g class="cheeks" fill="#FF7896" fill-opacity=".5"><ellipse cx="-11.5" cy="4" rx="3" ry="2"/><ellipse cx="12.5" cy="4" rx="3" ry="2"/></g>
+            <g class="f-normal">
+              <g class="eyes"><g class="look">
+                <g fill="#16202E"><ellipse cx="-5.5" cy="-2" rx="3.2" ry="4"/><ellipse cx="6.5" cy="-2" rx="3.2" ry="4"/></g>
+                <g fill="#fff"><circle cx="-6.5" cy="-3.6" r="1.3"/><circle cx="-4.3" cy="-.6" r=".6"/><circle cx="5.5" cy="-3.6" r="1.3"/><circle cx="7.7" cy="-.6" r=".6"/></g>
+              </g></g>
+              <path d="M4.06 4.82 A4 4 0 0 1 -3.06 4.82" fill="none" stroke="#16202E" stroke-width="1.6" stroke-linecap="round"/>
+            </g>
+            <g class="f-happy">
+              <g fill="#FFB020" stroke="#B85F00" stroke-width=".9"><use class="spin" href="#jm-star" x="-5.5" y="-2"/><use class="spin" href="#jm-star" x="6.5" y="-2"/></g>
+              <path d="M-4 4 Q0.5 12.5 5 4Z" fill="#16202E"/><ellipse cx=".5" cy="7.4" rx="2.2" ry="1.3" fill="#FF7A90"/>
+            </g>
+            <g class="f-scared">
+              <g fill="#fff" stroke="#16202E" stroke-width="1.2"><ellipse cx="-5.5" cy="-2" rx="3.8" ry="4.8"/><ellipse cx="6.5" cy="-2" rx="3.8" ry="4.8"/></g>
+              <g class="look" fill="#16202E"><circle cx="-4.9" cy="-2.4" r="1.6"/><circle cx="7.1" cy="-2.4" r="1.6"/></g>
+              <path d="M-9.5 -9 L-3 -11 M4 -11 L10.5 -9" stroke="#16202E" stroke-width="1.5" stroke-linecap="round"/>
+              <ellipse cx=".5" cy="6.2" rx="2" ry="2.6" fill="#16202E"/>
+              <path class="sweat" d="M16 -14.5 Q19 -9 16 -7.4 Q13 -9 16 -14.5Z" fill="#7FD6EC"/>
+            </g>
+          </g></g>
+        </svg>
+        <div class="hero-side">
+          <p class="bubble" id="j-bubble" aria-live="polite">Selam! Önce adını yazar mısın?</p>
+          <p class="live-count hidden" id="j-count"><i class="dot running"></i><span></span></p>
+        </div>
+      </div>
+      <h1 class="title-pop" aria-label="Cloud Jumper"><span aria-hidden="true"><i style="--i:0">C</i><i style="--i:1">l</i><i style="--i:2">o</i><i style="--i:3">u</i><i style="--i:4">d</i></span><span aria-hidden="true"><i style="--i:5">J</i><i style="--i:6">u</i><i style="--i:7">m</i><i style="--i:8">p</i><i style="--i:9">e</i><i style="--i:10">r</i></span></h1>
+    </div>
+    <form id="join-form" class="clay rise" style="--d:1.15s" autocomplete="off" novalidate>
+      <div class="field">
+        <label class="flabel" for="j-name">Adın veya nick'in</label>
+        <div class="well"><input id="j-name" maxlength="20" required placeholder="Ayşe Y." autocomplete="off" enterkeyhint="next"><i class="led-dot" id="j-name-led"></i></div>
+      </div>
+      <div class="field">
+        <label class="flabel" for="j-pin">Etkinlik PIN'i</label>
+        <div class="pin" id="pin-box">
+          <span class="slot"></span><span class="slot"></span><span class="slot"></span><span class="slot"></span>
+          <i class="led-dot" id="j-pin-led"></i>
+          <input id="j-pin" class="pin-input" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required autocomplete="one-time-code" enterkeyhint="go" aria-label="Etkinlik PIN'i, 4 haneli">
+        </div>
+        <p class="note"><svg class="ic sm" aria-hidden="true"><use href="#i-info"/></svg>PIN sahnedeki büyük ekranda yazıyor.</p>
+      </div>
+    </form>
+    <button class="arcade rise" style="--d:1.25s" type="submit" form="join-form" id="j-btn">Yarışmaya katıl</button>
+    <p class="privacy rise" style="--d:1.32s">Hile kontrolü ve ödül doğrulaması için cihaz bilgin ve IP adresin etkinlik süresince kaydedilir.</p>
+    <div class="ticket rise" style="--d:1.4s"><svg class="ic lg" aria-hidden="true"><use href="#i-gamepad"/></svg><span>Büyük ödül <b>GTA 6</b></span></div>
+  </section>
+
+  <section id="v-lobby" class="view screen">
+    <header class="who">
+      <svg class="mascot" aria-hidden="true"><use href="#mascot"/></svg>
+      <div><p>Hoş geldin,</p><h1 id="l-name"></h1></div>
+    </header>
+    <div class="clay">
+      <p class="flabel">En iyi skorun</p>
+      <div class="best" id="l-best">0000.000</div>
+      <div class="card-foot"><span>Kalan hakların</span><span id="l-lives" class="lives" role="img" aria-label="Kalan deneme hakkı"></span></div>
+      <div class="card-foot"><span>Cihaz kodun</span><b class="code" id="l-code"></b></div>
+    </div>
+    <p id="l-status" class="status"></p>
+    <div>
+      <p class="flabel">Nasıl oynanır</p>
+      <div class="howto">
+        <div class="how clay">
+          <svg viewBox="0 0 200 96" aria-hidden="true">
+            <rect width="200" height="96" fill="#1C2A3E"/>
+            <rect x="0" y="80" width="200" height="16" fill="#2C3B52"/><rect x="0" y="80" width="200" height="3" fill="#FF9900"/>
+            <g fill="#00A1C9"><rect x="86" y="64" width="28" height="15" rx="4"/><rect x="86" y="48" width="28" height="15" rx="4"/><rect x="86" y="32" width="28" height="15" rx="4"/></g>
+            <g fill="#fff" fill-opacity=".85"><circle cx="97" cy="72" r="3"/><circle cx="103" cy="71" r="4"/><circle cx="97" cy="56" r="3"/><circle cx="103" cy="55" r="4"/><circle cx="97" cy="40" r="3"/><circle cx="103" cy="39" r="4"/></g>
+            <use href="#mascot" x="74" y="-1" width="52" height="35"/>
+            <path d="M150 70 V26 M142 34 L150 24 L158 34" fill="none" stroke="#7FD6EC" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <b>Dokun, yüksel</b>
+          <p>Her dokunuşta altına bir bulut bloğu koyar, bir kat yükselirsin. Duvara çarpan alt bloklar kopar.</p>
+        </div>
+        <div class="how clay">
+          <svg viewBox="0 0 200 96" aria-hidden="true">
+            <rect width="200" height="96" fill="#1C2A3E"/>
+            <rect x="0" y="54" width="64" height="42" fill="#2C3B52"/><rect x="0" y="54" width="64" height="3" fill="#FF9900"/>
+            <rect x="108" y="62" width="92" height="34" fill="#2C3B52"/><rect x="108" y="62" width="92" height="3" fill="#FF9900"/>
+            <rect x="108" y="56" width="26" height="4" rx="2" fill="#4BE07A"/>
+            <path d="M56 40 Q90 28 118 50" fill="none" stroke="#7FD6EC" stroke-width="2" stroke-dasharray="4 5"/>
+            <use href="#mascot" x="100" y="36" width="40" height="27"/>
+            <text x="168" y="40" text-anchor="middle" font-family="'Baloo 2',sans-serif" font-weight="700" font-size="17" fill="#FF9900">+48.6</text>
+            <rect x="64" y="80" width="44" height="16" fill="#D13212" fill-opacity=".35"/>
+          </svg>
+          <b>Son anda tamamla</b>
+          <p>Duvardan hemen önce koyduğun son blok Low Latency bonusu verir. Tam gereken kadar blokla geçersen ekstra puan.</p>
+        </div>
+        <div class="how clay">
+          <svg viewBox="0 0 200 96" aria-hidden="true">
+            <rect width="200" height="96" fill="#1C2A3E"/>
+            <rect class="ws-band" width="200" height="26" fill="#5C0E14"/>
+            <g class="ws-puff" fill="#7A141C"><circle cx="20" cy="26" r="12"/><circle cx="56" cy="29" r="14"/><circle cx="96" cy="25" r="11"/><circle cx="134" cy="29" r="14"/><circle cx="176" cy="26" r="12"/></g>
+            <path d="M118 2 L110 18 L118 18 L108 40" fill="none" stroke="#FFE9B0" stroke-width="2.5" stroke-linejoin="round"/>
+            <path d="M0 46 H200" stroke="#FF8A78" stroke-width="1.5" stroke-dasharray="5 5"/>
+            <use href="#mascot" x="70" y="52" width="48" height="32"/>
+            <rect x="0" y="86" width="200" height="10" fill="#2C3B52"/><rect x="0" y="86" width="200" height="3" fill="#FF9900"/>
+          </svg>
+          <b>Fırtınaya değme</b>
+          <p>Fazla yükselirsen DDoS fırtınası ve sarkan DDoS blokları seni yakar. 3 hakkın var.</p>
+        </div>
+      </div>
+    </div>
+    <div class="grow"></div>
+    <button id="btn-play" class="arcade" disabled><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg><span>Oyna</span></button>
+  </section>
+
+  <section id="v-game" class="view">
+    <canvas id="cv" aria-label="Oyun alanı. Her dokunuşta altına bir blok koyup yükselirsin."></canvas>
+    <div class="hud">
+      <div class="hud-l">
+        <span class="cap"><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg><span id="h-time">03:00</span></span>
+        <span class="cap" id="h-lives">Deneme 1/3</span>
+        <span class="cap" id="h-combo">Kombo x1.00</span>
+      </div>
+      <div class="score-cap">
+        <div class="cap"><small>Skor</small><div id="h-score">0000.000</div></div>
+        <span class="cap" id="h-speed">Hız x1.00</span>
+        <button type="button" class="cap mute" id="h-mute" aria-label="Sesi kapat"><svg class="ic" aria-hidden="true"><use href="#i-vol"/></svg></button>
+      </div>
+    </div>
+    <div id="count" class="countdown hidden"></div>
+    <div id="over" class="overlay hidden">
+      <div class="sheet" role="dialog" aria-labelledby="o-title">
+        <div class="sheet-head">
+          <span class="tile red" id="o-ic"><svg class="ic" aria-hidden="true"><use href="#i-alert"/></svg></span>
+          <div><h2 id="o-title"></h2><p id="o-reason"></p></div>
+        </div>
+        <div class="result">
+          <p class="flabel">Bu turun skoru</p>
+          <div class="big-score" id="o-score">0000.000</div>
+          <p id="o-msg" class="msg"></p>
+        </div>
+        <div class="minis">
+          <div class="mini"><span>En iyi skorun</span><b id="o-best">-</b></div>
+          <div class="mini"><span>Kalan hakların</span><span id="o-lives" class="lives"></span></div>
+        </div>
+        <p class="code-note">Kazanırsan ödül için bu cihaz kodunu göstereceksin: <b class="code" id="o-code"></b></p>
+        <div class="btns">
+          <button id="o-again" class="arcade">Tekrar dene</button>
+          <button id="o-lobby" class="arcade ghost">Lobiye dön</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="v-banned" class="view screen" style="justify-content:center">
+    <div class="clay sheet-head" style="align-items:flex-start">
+      <span class="tile red"><svg class="ic" aria-hidden="true"><use href="#i-ban"/></svg></span>
+      <div><h2>Bu cihaz yarışmadan çıkarıldı</h2><p>Bir hata olduğunu düşünüyorsan sahnedeki ekibe söyle.</p></div>
+    </div>
+  </section>
+</div>
+
+<section id="v-host">
+  <header class="h-top">
+    <div class="h-brand">
+      <svg class="mascot" aria-hidden="true"><use href="#mascot"/></svg>
+      <div><h1>Cloud Jumper</h1><p>AWS Kulübü canlı yarışması. Birinciye GTA 6.</p></div>
+    </div>
+    <div class="h-pin" aria-label="Etkinlik PIN kodu">
+      <span>Katılmak için<br>PIN'i gir</span>
+      <div class="digits" id="hp-pin"><b>-</b><b>-</b><b>-</b><b>-</b></div>
+    </div>
+    <div class="h-ctrl">
+      <span id="hp-status" class="pill waiting"><i class="dot"></i><span>Beklemede</span></span>
+      <div class="btns">
+        <button data-op="start"><svg class="ic sm" aria-hidden="true"><use href="#i-play"/></svg>Başlat</button>
+        <button data-op="stop"><svg class="ic sm" aria-hidden="true"><use href="#i-pause"/></svg>Durdur</button>
+        <button data-op="reset"><svg class="ic sm" aria-hidden="true"><use href="#i-reset"/></svg>Sıfırla</button>
+      </div>
+    </div>
+  </header>
+  <main class="h-grid">
+    <section class="h-col">
+      <h2>Liderlik tablosu <small id="hp-count"></small><button type="button" class="csv-btn" id="hp-csv"><svg class="ic sm" aria-hidden="true"><use href="#i-download"/></svg>Sonuçları indir</button></h2>
+      <ol id="hp-top"></ol>
+      <p class="h-join"><svg class="ic" aria-hidden="true"><use href="#i-phone"/></svg><span>Telefonundan <b id="hp-url"></b> adresini aç ve PIN'i gir.</span></p>
+    </section>
+    <aside class="h-col">
+      <h2>Moderasyon <small id="hp-total"></small></h2>
+      <label class="search"><svg class="ic sm" aria-hidden="true"><use href="#i-search"/></svg><input id="hp-search" type="search" placeholder="Oyuncu ara" aria-label="Oyuncu ara" autocomplete="off"></label>
+      <div id="hp-list"></div>
+    </aside>
+  </main>
+</section>
+
+<button id="hostBtn" type="button" aria-label="Host girişi" title="Host girişi"><svg class="ic sm" aria-hidden="true"><use href="#i-lock"/></svg></button>
+<div id="rotate"><svg class="ic" aria-hidden="true"><use href="#i-phone"/></svg>Telefonunu dikey tut</div>
+<div id="toast" role="status" aria-live="polite"><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg><span></span></div>
+
+<dialog id="dlg-login">
+  <form method="dialog" id="login-form">
+    <h3>Host girişi</h3>
+    <p class="sub">Sahne ekranını ve moderasyonu açar.</p>
+    <input id="lg-pw" type="password" placeholder="Şifre" aria-label="Host şifresi" autocomplete="off">
+    <div class="err" id="lg-err"></div>
+    <div class="row-btns"><button value="cancel" formnovalidate>Vazgeç</button><button value="ok" class="primary" id="lg-ok">Giriş yap</button></div>
+  </form>
+</dialog>
+
+<dialog id="dlg-rename">
+  <form method="dialog">
+    <h3>İsmi değiştir</h3>
+    <p class="sub">Yeni isim liderlik tablosunda hemen görünür.</p>
+    <input id="rn-input" maxlength="20" aria-label="Yeni isim" autocomplete="off">
+    <button type="button" class="link" id="rn-auto"><svg class="ic sm" aria-hidden="true"><use href="#i-zap"/></svg>Rastgele AWS_User ismi ver</button>
+    <div class="row-btns"><button value="cancel" formnovalidate>Vazgeç</button><button value="ok" class="primary">Kaydet</button></div>
+  </form>
+</dialog>
+
+<dialog id="dlg-info" aria-labelledby="in-name">
+  <form method="dialog">
+    <h3 id="in-name"></h3>
+    <p class="sub">Bu pencerede IP adresi var. Sahneye yansıtılan ekranda açma.</p>
+    <dl class="facts" id="in-facts"></dl>
+    <div id="in-similar"></div>
+    <div class="row-btns three">
+      <button type="button" id="in-rename">İsmi değiştir</button>
+      <button type="button" id="in-ban" class="danger">Banla</button>
+      <button value="close" class="primary">Kapat</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="assets/js/setup.js"></script>
+<script src="assets/js/util.js"></script>
+<script src="assets/js/data.js"></script>
+<script src="assets/js/audio.js"></script>
+<script src="assets/js/game.js"></script>
+<script src="assets/js/app.js"></script>
+</body>
+</html>

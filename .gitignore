@@ -1,0 +1,8 @@
+api.config.php
+.cj_schema_*
+dist/
+.claude/
+.impeccable/
+error_log
+.DS_Store
+Thumbs.db
