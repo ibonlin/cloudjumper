@@ -27,9 +27,10 @@ const S0 = 140;
 const SPEED_STEP = 1.15;
 const STEP_SEC = 30;
 const MIN_PITCH = 96;
-const MAX_LANDING_PTS = (50 + 33.333) * 2.0;
+const MAX_LANDING_PTS = (50 + 20) * 2.0;
 
-const SCHEMA_MARKER = __DIR__ . '/.cj_schema_v2';
+const SCHEMA_MARKER = __DIR__ . '/.cj_schema_v3';
+const RUN_RETRY_MS = 15000; // aynı start_run isteği bu süre içinde tekrar gelirse yeni hak harcanmaz
 
 function out(array $data, int $code = 200): void
 {
@@ -77,6 +78,7 @@ function ensureSchema(PDO $db): void
         attempts TINYINT UNSIGNED NOT NULL DEFAULT 0,
         run_token CHAR(32) NULL,
         run_started BIGINT NULL,
+        run_req CHAR(32) NULL,
         created_at BIGINT NOT NULL,
         ip VARCHAR(45) NULL,
         ua VARCHAR(400) NULL,
@@ -86,7 +88,7 @@ function ensureSchema(PDO $db): void
 
     $have = $db->query("SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'players'")
                ->fetchAll(PDO::FETCH_COLUMN);
-    foreach (['ip' => 'VARCHAR(45) NULL', 'ua' => 'VARCHAR(400) NULL', 'device' => 'VARCHAR(400) NULL'] as $col => $def) {
+    foreach (['ip' => 'VARCHAR(45) NULL', 'ua' => 'VARCHAR(400) NULL', 'device' => 'VARCHAR(400) NULL', 'run_req' => 'CHAR(32) NULL'] as $col => $def) {
         if (!in_array($col, $have, true)) $db->exec("ALTER TABLE players ADD COLUMN $col $def");
     }
     $db->exec("CREATE TABLE IF NOT EXISTS banned (
@@ -256,10 +258,17 @@ try {
             $uuid = needUuid($in['uuid'] ?? null);
             notBanned($db, $uuid);
             if (event($db)['status'] !== 'running') fail('Oyun şu an aktif değil', 'not_running', 409);
+            $req = isset($in['req']) && is_string($in['req']) && preg_match('/^[a-f0-9]{32}$/', $in['req']) ? $in['req'] : null;
+            if ($req !== null) {
+                $p = player($db, $uuid);
+                if ($p && $p['run_req'] === $req && $p['run_token'] !== null && nowMs() - (int)$p['run_started'] < RUN_RETRY_MS) {
+                    out(['ok' => true, 'token' => $p['run_token'], 'lives' => MAX_LIVES - (int)$p['attempts']]);
+                }
+            }
             $token = bin2hex(random_bytes(16));
 
-            $q = $db->prepare('UPDATE players SET attempts = attempts + 1, run_token = ?, run_started = ?, ip = COALESCE(?, ip) WHERE uuid = ? AND attempts < ?');
-            $q->execute([$token, nowMs(), clientIp(), $uuid, MAX_LIVES]);
+            $q = $db->prepare('UPDATE players SET attempts = attempts + 1, run_token = ?, run_started = ?, run_req = ?, ip = COALESCE(?, ip) WHERE uuid = ? AND attempts < ?');
+            $q->execute([$token, nowMs(), $req, clientIp(), $uuid, MAX_LIVES]);
             if ($q->rowCount() === 0) {
                 if (!player($db, $uuid)) fail('Önce oyuna katılmalısın', 'not_joined', 404);
                 fail('Deneme hakkın kalmadı', 'no_lives', 409);

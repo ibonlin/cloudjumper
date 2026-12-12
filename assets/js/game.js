@@ -2,11 +2,26 @@
 
 const G = { W: 400, H: 720, T: 32, CX: 120, SW: 28, CH: 36, CEIL: 78, ROWS_MIN: 2, ROWS_MAX: 10, G0: 1400 };
 const LABELS = TH.labels;
+const PIT_W = 2 * G.T;
+const PIT_DROP = 0.5 * G.G0 * ((PIT_W - G.SW) / RULES.S0) ** 2 + 4;
+// Yalnızca yerel test: ?noclip ile oyun kendi kendine oynar, skor sunucuya gitmez
+const AUTO = !CONFIG.USE_DATABASE && new URLSearchParams(location.search).has('noclip');
+const needBlocks = (fromTop, toTop, pit) => Math.ceil((fromTop - toTop + (pit ? PIT_DROP : 0) - 0.5) / G.T);
+const TUTORIAL = [
+  [4, 5, 'Ekrana dokun', 'Her dokunuş altına bir blok koyar. Sıradaki çatı 1 kat yüksek.'],
+  [6, 5, 'İki kat yüksek', 'Binaya varmadan iki kez dokun. Kaç blok gerektiğini çatıdaki ok gösterir.'],
+  [4, 5, 'Alçak çatı', 'Aşağı inerken bir şey yapmana gerek yok.'],
+  ['pit', 0, 'Boşluk', 'Boşluğa biraz düşersin. Düşmeden önce 2 blok koy.'],
+  [4, 10, CITY ? 'Kara bulut' : 'DDoS bloğu', 'Fazla yükselirsen çarparsın. Altından alçaktan geç.', 'hang'],
+  [5, 5, 'Tam blokla geç', 'Tam gereken blok +20, bir fazlası +10. Son anda koyarsan ekstra bonus.'],
+  [5, 14, 'Hazırsın!', 'Şimdi asıl yarış başlıyor.', 'end'],
+];
 
 const Game = (() => {
   const cv = $('#cv'), ctx = cv.getContext('2d');
   const hud = { time: $('#h-time'), lives: $('#h-lives'), combo: $('#h-combo'), score: $('#h-score'), speed: $('#h-speed'), count: $('#count'), mute: $('#h-mute') };
-  let S = null, raf = 0, last = 0, onEnd = null;
+  const tutUi = { box: $('#tut'), card: $('#tut-card'), title: $('#tut-title'), text: $('#tut-text'), tap: $('#tut-tap'), view: $('#v-game') };
+  let S = null, raf = 0, last = 0, onEnd = null, tapShown = '';
 
   function resize() {
     const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
@@ -19,7 +34,7 @@ const Game = (() => {
   function genNext(prev) {
     const x = prev.x + prev.w, id = S.nextId++;
     if (prev.kind !== 'pit' && id > 2 && !S.stairs && Math.random() < 0.22) {
-      return { id, kind: 'pit', x, w: 2 * G.T, top: G.H + 400, rows: prev.rows, label: '', hang: null };
+      return { id, kind: 'pit', x, w: PIT_W, top: G.H + 400, rows: prev.rows, label: '', hang: null };
     }
     let rows;
     if (prev.kind === 'pit') rows = prev.rows + (Math.random() < 0.4 ? 1 : 0);
@@ -52,20 +67,70 @@ const Game = (() => {
       base: top, vy: 0, s: 0, renderFeet: top, sinceTap: 9999, hop: 0,
       combo: 0, bonus: 0, events: 0, segs: [], nextId: 0, lastEventId: -1,
       debris: [], texts: [], bolt: null, shake: 0, over: false, reason: null, endTimer: 0, deathT: 0,
-      countdown: 2.4, lastCount: 0, viewTop: 0, stairs: 0, fever: false, lastTick: -1,
+      countdown: 2.4, lastCount: 0, viewTop: 0, stairs: 0, fever: false, lastTick: -1, tut: null, finale: null,
     };
     S.segs.push({ id: S.nextId++, kind: 'ground', x: -40, w: 460, top, rows: 3, label: LABELS[0], hang: null });
     while (lastSeg().x < S.dist + G.W * 2) S.segs.push(genNext(lastSeg()));
   }
+  function newTutorial() {
+    newRun(null, 0, 0);
+    const top3 = rowsTop(3), steps = [];
+    S.segs = [{ id: 0, kind: 'ground', x: -40, w: 440, top: top3, rows: 3, label: LABELS[0], hang: null }];
+    S.nextId = 1; S.countdown = 0;
+    let x = 400;
+    for (const [rows, w, title, text, flag] of TUTORIAL) {
+      const id = S.nextId++;
+      if (rows === 'pit') {
+        S.segs.push({ id, kind: 'pit', x, w: PIT_W, top: G.H + 400, rows: 0, label: '', hang: null });
+        steps.push({ at: x - 120, title, text }); x += PIT_W; continue;
+      }
+      const top = rowsTop(rows), seg = { id, kind: 'ground', x, w: w * G.T, top, rows, label: LABELS[id % LABELS.length], hang: null };
+      if (flag === 'hang') seg.hang = { x: x + 5 * G.T, w: G.T, bottom: top - 4 * G.T };
+      if (flag === 'end') S.tutEnd = x + 3 * G.T;
+      steps.push({ at: (seg.hang ? seg.hang.x : x) - 120, title, text });
+      S.segs.push(seg); x += seg.w;
+    }
+    S.tut = { steps, i: 0, need: 0, dead: 0, done: false, cp: { dist: 0, base: top3 } };
+  }
+  function showTip() {
+    const st = S.tut.steps[S.tut.i];
+    tutUi.title.textContent = st.title; tutUi.text.textContent = st.text;
+    tutUi.card.classList.remove('pop'); void tutUi.card.offsetWidth; tutUi.card.classList.add('pop');
+  }
+  function tutGate() {
+    const R = S.dist + G.CX + G.SW / 2, L = R - G.SW;
+    let need = 0;
+    for (let i = 0; i < S.segs.length; i++) {
+      const p = S.segs[i];
+      if (p.kind === 'pit' && p.x > L - 1 && p.x - L < 8 && S.vy === 0 && S.segs[i + 1]) { need = needBlocks(S.base, S.segs[i + 1].top, true); break; }
+      if (p.kind !== 'pit' && p.x >= R - 1 && p.x - R < 22 && p.top < S.base - 0.5) { need = needBlocks(S.base, p.top, false); break; }
+    }
+    S.tut.need = Math.max(0, need - S.s);
+    return S.tut.need > 0;
+  }
+  function tutProgress(grounded) {
+    const T = S.tut, wx = S.dist + G.CX, next = T.steps[T.i + 1];
+    if (next && wx > next.at) {
+      T.i++; showTip();
+      if (grounded) T.cp = { dist: S.dist, base: S.base };
+    }
+    if (wx > S.tutEnd) T.done = true;
+  }
+  function respawn() {
+    const cp = S.tut.cp; S.tut.dead = 0;
+    Object.assign(S, { dist: cp.dist, base: cp.base, renderFeet: cp.base, vy: 0, s: 0, lastEventId: -1, deathT: 0, combo: 0, fever: false });
+    S.segs.forEach(p => { if (p.hang) p.hang.near = false; });
+    addText('Tekrar dene', '#FFD166', 20);
+  }
   const feet = () => S.base - S.s * G.T;
   const total = () => Math.round((S.t * RULES.PER_SEC + S.bonus) * 1000) / 1000;
-  function addText(text, color, size = 16) {
-    const stackN = S.texts.filter(t => t.life > 0.8).length;
-    S.texts.push({ text, color, size, x: S.dist + G.CX, y: feet() - G.CH - 14 - stackN * 22, life: 1.3 });
+  function addText(text, color, size = 16, life = 1.3) {
+    const stackN = S.texts.filter(t => t.max - t.life < 0.5).length;
+    S.texts.push({ text, color, size, x: S.dist + G.CX, y: feet() - G.CH - 14 - stackN * 22, life, max: life });
   }
 
   function tap() {
-    if (!S || S.over || S.countdown > 0) return;
+    if (!S || S.over || S.countdown > 0 || (S.tut && (S.tut.dead > 0 || S.tut.done))) return;
     S.s++; S.sinceTap = 0; S.hop = 1; Sfx.stack(S.s);
     for (let i = 0; i < 5; i++) S.debris.push({ x: S.dist + G.CX + rnd(-14, 14), y: S.base, vx: rnd(-60, 60), vy: rnd(-90, -20), r: 0, vr: 0, life: 0.4, block: false });
   }
@@ -76,13 +141,19 @@ const Game = (() => {
   }
 
   function step(dt) {
-    S.t = Math.min(RULES.MAX_SEC, S.t + dt);
-    const lvl = Math.min(5, Math.floor(S.t / RULES.STEP_SEC));
-    if (lvl !== S.level) { S.level = lvl; addText(TH.t.speedUp, '#00A1C9', 18); Sfx.speedUp(); Sfx.tempo(lvl); S.flash = 0.35; }
-    const left = Math.ceil(RULES.MAX_SEC - S.t);
-    if (left <= 10 && left !== S.lastTick) { S.lastTick = left; Sfx.tick(left); if (left === 10) addText('Son 10 saniye!', '#FF8A78', 22); }
-    S.speed = RULES.S0 * Math.pow(RULES.SPEED_STEP, S.level);
+    if (S.tut) {
+      S.speed = RULES.S0 * 0.9;
+      if (tutGate()) { if (!AUTO) return; while (S.tut.need-- > 0) tap(); }
+    } else {
+      S.t = Math.min(RULES.MAX_SEC, S.t + dt);
+      const lvl = Math.min(5, Math.floor(S.t / RULES.STEP_SEC));
+      if (lvl !== S.level) { S.level = lvl; addText(TH.t.speedUp, '#00A1C9', 18); Sfx.speedUp(); Sfx.tempo(lvl); S.flash = 0.35; }
+      const left = Math.ceil(RULES.MAX_SEC - S.t);
+      if (left <= 10 && left !== S.lastTick) { S.lastTick = left; Sfx.tick(left); if (left === 10) addText('Son 10 saniye!', '#FF8A78', 22); }
+      S.speed = RULES.S0 * Math.pow(RULES.SPEED_STEP, S.level);
+    }
 
+    if (AUTO && !S.tut) autopilot();
     const dx = S.speed * dt; S.dist += dx; S.sinceTap += dx;
     const wx = S.dist + G.CX, L = wx - G.SW / 2, R = wx + G.SW / 2;
     const over = (x, w) => x < R && x + w > L;
@@ -90,7 +161,7 @@ const Game = (() => {
     for (const p of S.segs) {
       if (p.kind === 'pit' || !over(p.x, p.w) || p.top >= S.base - 0.5) continue;
       const k = Math.ceil((S.base - p.top - 0.5) / G.T);
-      if (k > S.s) return crash('wall');
+      if (k > S.s) { if (!AUTO) return crash('wall'); S.s = k; }
       wallEvent(p, k);
     }
 
@@ -105,13 +176,18 @@ const Game = (() => {
     const head = feet() - G.CH;
     for (const p of S.segs) {
       if (!p.hang || !over(p.hang.x, p.hang.w)) continue;
-      if (head < p.hang.bottom) return crash('ddos');
+      if (head < p.hang.bottom) { if (!AUTO) return crash('ddos'); S.s = Math.max(0, S.s - 1); }
       if (!p.hang.near && head - p.hang.bottom < 14) {
         p.hang.near = true; addText('Kıl payı!', '#FF8A78', 20); Sfx.whoosh(); setMood('scared', 0.5);
       }
     }
-    if (head < G.CEIL) return crash('ddos');
-    if (S.base > G.H + 60) return crash('fall');
+    if (head < G.CEIL) { if (!AUTO) return crash('ddos'); S.s = Math.max(0, S.s - 1); }
+    if (S.base > G.H + 60) {
+      if (!AUTO) return crash('fall');
+      const next = S.segs.find(p => p.kind !== 'pit' && p.x + p.w > S.dist + G.CX);
+      S.base = next ? next.top : rowsTop(3); S.vy = 0;
+    }
+    if (S.tut) return tutProgress(S.vy === 0 && S.base === sup);
 
     while (S.segs.length > 2 && S.segs[0].x + S.segs[0].w < S.dist - 80) S.segs.shift();
     while (lastSeg().x < S.dist + G.W * 2) S.segs.push(genNext(lastSeg()));
@@ -121,77 +197,135 @@ const Game = (() => {
     if (S.t >= RULES.MAX_SEC) { Sfx.finish(); finishRun('time'); }
   }
 
+  const EXTRA_COLORS = ['#62CF78', '#7FD6EC', '#EAF2FB'];
   function wallEvent(p, k) {
     S.s -= k; S.base = p.top; S.vy = 0;
     dropBlocks(k); Sfx.knock(); S.shake = Math.max(S.shake, 0.1);
     if (p.id === S.lastEventId) return;
     S.lastEventId = p.id; S.events++;
+    const extra = S.s, pts = RULES.EXTRA_PTS[extra] || 0, was = S.combo;
     const lat = Math.max(0, RULES.LOW_LAT_MAX - S.sinceTap * RULES.LOW_LAT_K);
-    const optimal = S.s === 0;
-    if (lat > 0) S.combo = Math.min(S.combo + 1, COMBO.length - 1);
-    else { if (S.combo > 0) addText('Erken dokundun, kombo sıfırlandı', '#D3DCE6', 14); S.combo = 0; }
+    if (extra <= 1) S.combo = Math.min(S.combo + 1, COMBO.length - 1);
+    else if (extra >= 3) S.combo = Math.max(0, S.combo - 1);
     const mult = COMBO[S.combo];
-    if (lat > 0) { addText(`+${lat.toFixed(3)}${lat >= 35 ? '! ' + TH.t.lowLat : ''}`, lat >= 35 ? '#FF9900' : '#EAF2FB', lat >= 35 ? 19 : 15); if (lat >= 35) Sfx.perfect(S.combo); }
-    if (optimal) { addText(`${TH.t.optimal}! +${RULES.OPTIMAL.toFixed(3)}`, '#62CF78', 16); Sfx.optimal(); }
-    if (lat >= 35 || optimal) setMood('happy', 0.85);
-    if (mult > 1 && (lat > 0 || optimal)) addText(`Kombo x${mult.toFixed(2)}`, '#7FD6EC', 14);
-    S.bonus += (lat + (optimal ? RULES.OPTIMAL : 0)) * mult;
+    if (pts) addText(`${TH.t.near[extra]} +${pts}`, EXTRA_COLORS[extra], extra ? 16 : 19);
+    if (lat >= 1) addText(`${lat >= 35 ? TH.t.lowLat + ' ' : ''}+${lat.toFixed(3)}`, lat >= 35 ? '#FF9900' : '#EAF2FB', lat >= 35 ? 17 : 14);
+    if (S.combo > was) addText(`Kombo x${mult.toFixed(2)}`, '#7FD6EC', 14);
+    else if (S.combo < was) addText('Fazla blok, kombo düştü', '#FF8A78', 14);
+    if (extra === 0) Sfx.optimal(); else if (lat >= 35) Sfx.perfect(S.combo);
+    if (extra === 0 || lat >= 35) setMood('happy', 0.85);
+    S.bonus += (lat + pts) * mult;
     const fever = S.combo === COMBO.length - 1;
     if (fever && !S.fever) { addText('Ateş modu!', '#FF7A3D', 24); Sfx.fever(); }
     S.fever = fever;
   }
+  function autopilot() {
+    const R = S.dist + G.CX + G.SW / 2, L = R - G.SW;
+    for (let i = 0; i < S.segs.length; i++) {
+      const p = S.segs[i];
+      let need = null;
+      if (p.kind === 'pit' && p.x > L - 1 && p.x - L < 40 && S.vy === 0 && S.segs[i + 1]) need = needBlocks(S.base, S.segs[i + 1].top, true);
+      else if (p.kind !== 'pit' && p.x >= R - 1 && p.x - R < 40 && p.top < S.base - 0.5) need = needBlocks(S.base, p.top, false);
+      if (need !== null) { for (let k = S.s; k < need; k++) tap(); return; }
+    }
+  }
   function crash(reason) {
     for (let i = 0; i < 18; i++) S.debris.push({ x: S.dist + G.CX, y: feet() - G.CH / 2, vx: rnd(-160, 160), vy: rnd(-220, 40), r: 0, vr: 0, life: 0.9, block: false, red: true });
     if (S.s > 0) { dropBlocks(S.s); S.s = 0; }
-    S.shake = 0.45; Sfx.crash(); finishRun(reason);
+    S.shake = 0.45; Sfx.crash();
+    if (S.tut) { S.tut.dead = 1.2; S.deathT = 0; S.fever = false; return; }
+    finishRun(reason);
   }
-  function finishRun(reason) { S.over = true; S.fever = false; S.reason = reason; S.endTimer = reason === 'time' ? 1.4 : 1.5; Sfx.music(false); }
+  function finishRun(reason) {
+    S.over = true; S.fever = false; S.reason = reason; S.endTimer = 1.5; Sfx.music(false);
+    if (reason === 'time') {
+      S.finale = 0; S.endTimer = 3.4; S.texts = []; S.drift = S.speed;
+      addText(CITY ? 'Fırtına dindi!' : 'Fırtına dindi, sıfır kesinti!', '#FFD166', 26, 3.2);
+    }
+  }
+  const CONFETTI = ['#FFD166', '#FF6B9A', '#7FD6EC', '#8BE38F', '#C3A6FF', '#FF9900'];
+  function finale(dt) {
+    S.finale += dt;
+    S.drift *= Math.exp(-dt * 1.4);
+    const R = S.dist + G.CX + G.SW / 2, L = R - G.SW;
+    let room = Infinity, sup = Infinity;
+    for (const p of S.segs) {
+      if (p.kind === 'pit') continue;
+      if (p.x < R && p.x + p.w > L) sup = Math.min(sup, p.top);
+      else if (room === Infinity && p.x >= R - 1 && p.top < S.base - 0.5) room = p.x - R - 2;
+    }
+    S.dist += Math.max(0, Math.min(S.drift * dt, room));
+    if (sup < Infinity && S.base < sup) { S.vy += G.G0 * dt; S.base = Math.min(sup, S.base + S.vy * dt); if (S.base === sup) S.vy = 0; }
+    if (S.finale < 1.8 && Math.random() < dt * 34) {
+      S.debris.push({ x: S.dist + rnd(0, G.W), y: S.viewTop - 10, vx: rnd(-30, 30), vy: rnd(40, 120), r: rnd(0, 6), vr: rnd(-8, 8), life: 2.6, conf: CONFETTI[Math.floor(Math.random() * CONFETTI.length)], g: 70 });
+    }
+  }
 
-  function loop(now) {
-    const dt = Math.min(0.033, Math.max(0, (now - last) / 1000)); last = now;
+  function tick(dt) {
     S.anim += dt;
+    if (S.tut) {
+      if (S.tut.done) return;
+      if (S.tut.dead > 0) { S.tut.dead -= dt; S.deathT += dt; if (S.tut.dead <= 0) respawn(); }
+      else step(dt);
+      return;
+    }
     if (S.countdown > 0) {
       S.countdown -= dt;
       const n = Math.ceil(S.countdown / 0.8);
-      if (n > 0 && n !== S.lastCount) { S.lastCount = n; Sfx.beep(false); }
-      hud.count.classList.toggle('hidden', S.countdown <= 0);
-      hud.count.textContent = n;
-      if (S.countdown <= 0) { addText('Başla! Dokun ve blok koy', '#FF9900', 24); Sfx.beep(true); Sfx.tempo(0); Sfx.music(true); }
+      if (n > 0 && n !== S.lastCount) { S.lastCount = n; Sfx.beep(false); hud.count.textContent = n; }
+      if (S.countdown <= 0) { hud.count.classList.add('hidden'); addText(AUTO ? 'Otomatik pilot açık' : 'Başla! Dokun ve blok koy', '#FF9900', 24); Sfx.beep(true); Sfx.tempo(0); Sfx.music(true); }
     } else if (!S.over) step(dt);
-    else { S.endTimer -= dt; S.deathT += dt; }
-    fx(dt); render(); updateHud();
+    else { S.endTimer -= dt; S.deathT += dt; if (S.finale !== null) finale(dt); }
+  }
+  function loop(now) {
+    const el = Math.min(0.25, Math.max(0, (now - last) / 1000)); last = now;
+    const n = Math.max(1, Math.ceil(el * 60)), dt = el / n;
+    for (let i = 0; i < n; i++) tick(dt);
+    fx(el); render(); updateHud(); paintTut();
+    if (S.tut && S.tut.done) {
+      const cb = onEnd; onEnd = null; Sfx.music(false);
+      tutUi.box.classList.add('hidden'); tutUi.view.classList.remove('tutorial');
+      if (cb) cb({ tutorial: true });
+      return;
+    }
     if (S.over && S.endTimer <= 0) {
       if (onEnd) onEnd({ score: total(), duration: Math.round(S.t * 1000) / 1000, reason: S.reason, token: S.token });
       return;
     }
     raf = requestAnimationFrame(loop);
   }
+  function paintTut() {
+    const need = S.tut && !S.tut.dead && !S.tut.done ? S.tut.need : 0;
+    const label = need > 1 ? `Dokun ×${need}` : need ? 'Dokun' : '';
+    if (label === tapShown) return;
+    tapShown = label; tutUi.tap.textContent = label; tutUi.tap.classList.toggle('hidden', !label);
+  }
   function fx(dt) {
     S.renderFeet += (feet() - S.renderFeet) * Math.min(1, dt * 26);
     S.hop = Math.max(0, S.hop - dt * 6);
     S.moodT = Math.max(0, S.moodT - dt);
     S.shake = Math.max(0, S.shake - dt);
-    for (const d of S.debris) { d.x += d.vx * dt; d.vy += 900 * dt; d.y += d.vy * dt; d.r += d.vr * dt; d.life -= dt; }
+    for (const d of S.debris) { d.x += d.vx * dt; d.vy += (d.g || 900) * dt; d.y += d.vy * dt; d.r += d.vr * dt; d.life -= dt; }
     S.debris = S.debris.filter(d => d.life > 0);
-    for (const t of S.texts) { t.y -= 38 * dt; t.life -= dt; }
+    for (const t of S.texts) { t.y -= (t.max > 2 ? 12 : 38) * dt; t.life -= dt; }
     S.texts = S.texts.filter(t => t.life > 0);
     S.flash = Math.max(0, (S.flash || 0) - dt);
     if (S.fever && !S.over && Math.random() < dt * 40) {
       S.debris.push({ x: S.dist + G.CX - 24, y: S.renderFeet - G.CH / 2 + rnd(-6, 10), vx: rnd(-120, -60), vy: rnd(-60, 20), r: 0, vr: 0, life: 0.45, block: false, fire: true });
     }
     if (S.bolt) { S.bolt.life -= dt; if (S.bolt.life <= 0) S.bolt = null; }
-    else if (Math.random() < dt * (1.3 + S.level * 0.5)) {
+    else if (S.finale === null && !S.tut && Math.random() < dt * (1.3 + S.level * 0.5)) {
       const x0 = rnd(20, G.W - 20), pts = [[x0, -20]];
       for (let y = 0; y < G.CEIL + 8; y += 14) pts.push([pts[pts.length - 1][0] + rnd(-12, 12), y]);
       S.bolt = { pts, life: 0.16 };
     }
   }
   document.addEventListener('visibilitychange', () => {
-    if (S && !S.over && S.countdown <= 0) Sfx.music(!document.hidden);
+    if (S && !S.over && S.countdown <= 0 && !(S.tut && S.tut.done)) Sfx.music(!document.hidden);
   });
   function updateHud() {
     hud.time.textContent = fmtTime(RULES.MAX_SEC - S.t);
-    hud.time.parentElement.classList.toggle('hurry', !S.over && S.countdown <= 0 && RULES.MAX_SEC - S.t <= 10);
+    hud.time.parentElement.classList.toggle('hurry', !S.over && !S.tut && S.countdown <= 0 && RULES.MAX_SEC - S.t <= 10);
     hud.score.textContent = fmtScore(total());
     hud.combo.textContent = 'Kombo x' + COMBO[S.combo].toFixed(2);
     hud.speed.textContent = 'Hız x' + (S.speed / RULES.S0).toFixed(2);
@@ -212,7 +346,9 @@ const Game = (() => {
     const sh = S.shake > 0 ? S.shake * 18 : 0;
     ctx.setTransform(sc, 0, 0, sc, ox + rnd(-sh, sh) * sc, oy + rnd(-sh, sh) * sc);
     ctx.save(); ctx.beginPath(); ctx.rect(0, S.viewTop - 20, G.W, G.H - S.viewTop + 40); ctx.clip();
-    drawBg(); drawSegs(); drawSpeedLines(); drawStack(); drawDebris(); drawChar(); drawHangs(); drawRain(); drawStorm(); drawTexts();
+    const calm = S.finale === null ? 0 : Math.min(1, S.finale / 1.5);
+    drawBg(); if (calm) drawDawn(calm);
+    drawSegs(); drawSpeedLines(); drawStack(); drawDebris(); drawChar(); drawHangs(); drawRain(calm); drawStorm(calm); drawTexts();
     const head = feet() - G.CH;
     if (!S.over && head < G.CEIL + 50) { ctx.fillStyle = `rgba(209,50,18,${0.28 * (1 - (head - G.CEIL) / 50)})`; ctx.fillRect(0, S.viewTop, G.W, G.H - S.viewTop); }
     if (S.fever) {
@@ -225,8 +361,18 @@ const Game = (() => {
     ctx.restore();
   }
 
-  function drawRain() {
-    if (S.level < 1) return;
+  function drawDawn(k) {
+    const top = S.viewTop, g = ctx.createLinearGradient(0, top, 0, G.H);
+    g.addColorStop(0, `rgba(255,160,120,${0.12 * k})`); g.addColorStop(0.55, `rgba(255,190,140,${0.34 * k})`); g.addColorStop(1, `rgba(255,220,170,${0.2 * k})`);
+    ctx.fillStyle = g; ctx.fillRect(0, top, G.W, G.H - top);
+    const sx = 96, sy = 430 - 170 * k, sg = ctx.createRadialGradient(sx, sy, 8, sx, sy, 120);
+    sg.addColorStop(0, `rgba(255,214,120,${0.6 * k})`); sg.addColorStop(1, 'rgba(255,214,120,0)');
+    ctx.fillStyle = sg; circle(sx, sy, 120);
+    ctx.fillStyle = `rgba(255,224,140,${k})`; circle(sx, sy, 26);
+  }
+  function drawRain(calm) {
+    if (S.level < 1 || calm >= 1) return;
+    ctx.globalAlpha = 1 - calm;
     const n = S.level * 16, span = G.H - G.CEIL, path = new Path2D();
     for (let i = 0; i < n; i++) {
       const h = hash(i, 11, 5), sp = 520 + (h % 200);
@@ -235,6 +381,7 @@ const Game = (() => {
       path.moveTo(x, y); path.lineTo(x - 4, y + 12);
     }
     ctx.strokeStyle = CITY ? 'rgba(180,200,255,0.32)' : 'rgba(255,190,180,0.28)'; ctx.lineWidth = 1.2; ctx.stroke(path);
+    ctx.globalAlpha = 1;
   }
   function drawSpeedLines() {
     if (S.over || S.countdown > 0) return;
@@ -277,9 +424,11 @@ const Game = (() => {
     const mx = 318, my = 150;
     const mg = ctx.createRadialGradient(mx, my, 10, mx, my, 70);
     mg.addColorStop(0, 'rgba(255,244,214,.22)'); mg.addColorStop(1, 'rgba(255,244,214,0)');
+    ctx.globalAlpha = S.finale === null ? 1 : Math.max(0, 1 - S.finale / 1.2);
     ctx.fillStyle = mg; circle(mx, my, 70);
     ctx.fillStyle = '#F6EFD6'; circle(mx, my, 20);
     ctx.fillStyle = 'rgba(190,180,150,.35)'; circle(mx - 6, my - 4, 4); circle(mx + 7, my + 6, 3);
+    ctx.globalAlpha = 1;
 
     for (const [k, par, col, win, baseH] of [[1, 0.12, '#1A2148', 'rgba(255,210,122,.32)', 150], [2, 0.25, '#222C58', 'rgba(255,210,122,.5)', 100]]) {
       const w = 56, shift = S.dist * par, first = Math.floor(shift / w), wins = new Path2D();
@@ -299,23 +448,22 @@ const Game = (() => {
     lg.addColorStop(0, 'rgba(12,16,36,0)'); lg.addColorStop(1, 'rgba(12,16,36,.65)');
     ctx.fillStyle = lg; ctx.fillRect(0, G.H - 90, G.W, 90);
   }
-  function needMarker(x, top, prevTop) {
-    const need = Math.round((prevTop - top) / G.T);
+  function needMarker(x, top, need) {
     ctx.fillStyle = 'rgba(0,161,201,0.9)';
     ctx.beginPath(); ctx.moveTo(x - 1, top + 6); ctx.lineTo(x - 9, top + 1); ctx.lineTo(x - 9, top + 11); ctx.closePath(); ctx.fill();
     ctx.font = `700 12px ${FONT}`; ctx.fillText('+' + need, x - 18, top + 10);
   }
   function drawSegsCity() {
     ctx.textAlign = 'center';
-    let prevTop = null;
+    let prevTop = null, pitFrom = null;
     for (const p of S.segs) {
       const x = p.x - S.dist;
-      if (x > G.W + 10 || x + p.w < -10) { prevTop = p.top; continue; }
+      if (x > G.W + 10 || x + p.w < -10) { [prevTop, pitFrom] = p.kind === 'pit' ? [null, prevTop] : [p.top, null]; continue; }
       if (p.kind === 'pit') {
         const lx = x + p.w / 2, lg = ctx.createRadialGradient(lx, G.H, 2, lx, G.H, 44);
         lg.addColorStop(0, 'rgba(255,200,110,.45)'); lg.addColorStop(1, 'rgba(255,200,110,0)');
         ctx.fillStyle = lg; ctx.fillRect(x, G.H - 44, p.w, 44);
-        prevTop = null; continue;
+        pitFrom = prevTop; prevTop = null; continue;
       }
       ctx.fillStyle = BLDG[p.id % BLDG.length]; ctx.fillRect(x, p.top, p.w, G.H - p.top);
       ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.fillRect(x + p.w * 0.62, p.top, p.w * 0.38, G.H - p.top);
@@ -341,8 +489,9 @@ const Game = (() => {
       ctx.strokeStyle = neon; ctx.lineWidth = 1.5; ctx.stroke();
       ctx.shadowColor = neon; ctx.shadowBlur = 8; ctx.fillStyle = neon;
       ctx.fillText(p.label, x + p.w / 2, p.top + 24.5); ctx.shadowBlur = 0;
-      if (prevTop !== null && p.top < prevTop) needMarker(x, p.top, prevTop);
-      prevTop = p.top;
+      if (prevTop !== null && p.top < prevTop) needMarker(x, p.top, needBlocks(prevTop, p.top, false));
+      else if (pitFrom !== null) needMarker(x, p.top, needBlocks(pitFrom, p.top, true));
+      prevTop = p.top; pitFrom = null;
     }
   }
   function drawHangsCity() {
@@ -390,13 +539,13 @@ const Game = (() => {
   function drawSegs() {
     if (CITY) return drawSegsCity();
     ctx.textAlign = 'center';
-    let prevTop = null;
+    let prevTop = null, pitFrom = null;
     for (const p of S.segs) {
       const x = p.x - S.dist;
-      if (x > G.W + 10 || x + p.w < -10) { prevTop = p.top; continue; }
+      if (x > G.W + 10 || x + p.w < -10) { [prevTop, pitFrom] = p.kind === 'pit' ? [null, prevTop] : [p.top, null]; continue; }
       if (p.kind === 'pit') {
         ctx.fillStyle = 'rgba(255,130,110,0.7)'; ctx.font = `600 10px ${FONT}`; ctx.fillText('DOWNTIME', x + p.w / 2, G.H - 12);
-        prevTop = null; continue;
+        pitFrom = prevTop; prevTop = null; continue;
       }
       const g = ctx.createLinearGradient(x, 0, x + p.w, 0);
       g.addColorStop(0, '#2d3d55'); g.addColorStop(1, '#1b2637');
@@ -415,8 +564,9 @@ const Game = (() => {
       const tw = ctx.measureText(p.label).width + 16;
       ctx.fillStyle = 'rgba(255,153,0,0.16)'; rr(x + p.w / 2 - tw / 2, p.top + 9, tw, 18, 6); ctx.fill();
       ctx.fillStyle = '#FF9900'; ctx.fillText(p.label, x + p.w / 2, p.top + 22);
-      if (prevTop !== null && p.top < prevTop) needMarker(x, p.top, prevTop);
-      prevTop = p.top;
+      if (prevTop !== null && p.top < prevTop) needMarker(x, p.top, needBlocks(prevTop, p.top, false));
+      else if (pitFrom !== null) needMarker(x, p.top, needBlocks(pitFrom, p.top, true));
+      prevTop = p.top; pitFrom = null;
     }
   }
   function drawHangs() {
@@ -449,6 +599,7 @@ const Game = (() => {
       ctx.globalAlpha = Math.max(0, Math.min(1, d.life));
       const x = d.x - S.dist;
       if (d.block) { ctx.save(); ctx.translate(x, d.y); ctx.rotate(d.r); cloudBlock(-16, -15, 32, 30); ctx.restore(); }
+      else if (d.conf) { ctx.save(); ctx.translate(x, d.y); ctx.rotate(d.r); ctx.fillStyle = d.conf; ctx.fillRect(-3.5, -2, 7, 4); ctx.restore(); }
       else if (d.fire) { ctx.fillStyle = d.life > 0.25 ? '#FFD166' : '#FF6A2E'; circle(x, d.y, 1.5 + d.life * 5); }
       else { ctx.fillStyle = d.red ? '#ff5a3c' : '#bfefff'; circle(x, d.y, 2.5); }
     }
@@ -471,6 +622,7 @@ const Game = (() => {
   }
   function mood() {
     if (S.over) return S.reason === 'time' ? 'happy' : 'dizzy';
+    if (S.tut && S.tut.dead > 0) return 'dizzy';
     if (S.moodT > 0) return S.mood;
     return S.countdown > 0 ? 'normal' : danger() ? 'scared' : 'normal';
   }
@@ -542,7 +694,9 @@ const Game = (() => {
   const STORM = CITY
     ? { a: '#0E0F22', b: '#3A3560', p1: '#46416C', p2: '#524C7C', flash: '200,200,255', glow: '#9C8CFF', label: 'rgba(225,220,255,0.85)' }
     : { a: '#12050a', b: '#5c0e14', p1: '#6e1118', p2: '#84161e', flash: '255,80,80', glow: '#ff4d4d', label: 'rgba(255,210,200,0.8)' };
-  function drawStorm() {
+  function drawStorm(calm) {
+    if (calm >= 1) return;
+    ctx.save(); ctx.globalAlpha = 1 - calm * 0.7; ctx.translate(0, -calm * (G.CEIL - S.viewTop + 70));
     const top = S.viewTop - 20, b = G.CEIL;
     const g = ctx.createLinearGradient(0, top, 0, b);
     g.addColorStop(0, STORM.a); g.addColorStop(1, STORM.b);
@@ -560,6 +714,7 @@ const Game = (() => {
     }
     ctx.fillStyle = STORM.label; ctx.font = `700 12px ${FONT}`; ctx.textAlign = 'center';
     ctx.fillText(TH.t.storm, G.W / 2, b - 8);
+    ctx.restore();
   }
   function drawTexts() {
     ctx.textAlign = 'center';
@@ -569,7 +724,7 @@ const Game = (() => {
       ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(13,21,32,0.85)';
       const half = ctx.measureText(t.text).width / 2 + 8;
       const x = Math.min(G.W - half, Math.max(half, t.x - S.dist));
-      const age = 1.3 - t.life, k = age < 0.12 ? 0.5 + age / 0.12 * 0.65 : age < 0.22 ? 1.15 - (age - 0.12) : 1;
+      const age = t.max - t.life, k = age < 0.12 ? 0.5 + age / 0.12 * 0.65 : age < 0.22 ? 1.15 - (age - 0.12) : 1;
       ctx.save(); ctx.translate(x, t.y); ctx.scale(k, k);
       ctx.strokeText(t.text, 0, 0); ctx.fillStyle = t.color; ctx.fillText(t.text, 0, 0);
       ctx.restore();
@@ -578,6 +733,7 @@ const Game = (() => {
   }
 
   const down = e => { e.preventDefault(); Sfx.unlock(); tap(); };
+  $('#tut-skip').addEventListener('click', () => { if (S && S.tut) S.tut.done = true; });
   cv.addEventListener('touchstart', down, { passive: false });
   cv.addEventListener('mousedown', down);
   window.addEventListener('keydown', e => { if ((e.code === 'Space' || e.code === 'ArrowUp') && !e.repeat && S && !S.over) { e.preventDefault(); tap(); } });
@@ -590,12 +746,19 @@ const Game = (() => {
   hud.mute.addEventListener('click', () => { Sfx.toggle(); paintMute(); });
   paintMute();
 
+  function run() { cancelAnimationFrame(raf); last = performance.now(); raf = requestAnimationFrame(loop); }
   return {
     start(token, livesLeft, best, cb) {
       onEnd = cb; resize(); newRun(token, livesLeft, best || 0);
       hud.lives.textContent = `Deneme ${RULES.MAX_LIVES - livesLeft}/${RULES.MAX_LIVES}`;
-      hud.count.classList.remove('hidden');
-      cancelAnimationFrame(raf); last = performance.now(); raf = requestAnimationFrame(loop);
+      hud.count.textContent = '3'; hud.count.classList.remove('hidden');
+      run();
+    },
+    tutorial(cb) {
+      onEnd = cb; resize(); newTutorial();
+      hud.count.classList.add('hidden'); tutUi.view.classList.add('tutorial'); tutUi.box.classList.remove('hidden');
+      showTip(); Sfx.tempo(0); Sfx.music(true);
+      run();
     },
   };
 })();

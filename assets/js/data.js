@@ -125,7 +125,7 @@ async function api(action, data = {}, { retries = 0 } = {}) {
     } catch (e) {
       const retryable = !(e instanceof ApiError) || e.code === 'server';
       if (!retryable || i >= retries) throw e instanceof ApiError ? e : new ApiError('Bağlantı hatası, internetini kontrol et', 'network');
-      await new Promise(r => setTimeout(r, 700 * (i + 1)));
+      await new Promise(r => setTimeout(r, 700 * (i + 1) + Math.random() * 600));
     }
   }
 }

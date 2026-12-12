@@ -207,7 +207,7 @@
             <rect x="108" y="56" width="26" height="4" rx="2" fill="#4BE07A"/>
             <path d="M56 40 Q90 28 118 50" fill="none" stroke="#7FD6EC" stroke-width="2" stroke-dasharray="4 5"/>
             <use href="#mascot" x="100" y="36" width="40" height="27"/>
-            <text x="168" y="40" text-anchor="middle" font-family="'Baloo 2',sans-serif" font-weight="700" font-size="17" fill="#FF9900">+48.6</text>
+            <text x="168" y="40" text-anchor="middle" font-family="'Baloo 2',sans-serif" font-weight="700" font-size="17" fill="#FF9900">+20</text>
             <rect x="64" y="80" width="44" height="16" fill="#D13212" fill-opacity=".35"/>
           </svg>
           <b>Son anda tamamla</b>
@@ -230,6 +230,7 @@
     </div>
     <div class="grow"></div>
     <button id="btn-play" class="arcade" disabled><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg><span>Oyna</span></button>
+    <button id="btn-tut" class="arcade ghost" type="button"><svg class="ic" aria-hidden="true"><use href="#i-target"/></svg><span>Eğitimi oyna</span></button>
   </section>
 
   <section id="v-game" class="view">
@@ -247,6 +248,11 @@
       </div>
     </div>
     <div id="count" class="countdown hidden"></div>
+    <div id="tut" class="tut hidden">
+      <div id="tut-card" class="tut-card"><span class="tut-tag">Eğitim</span><b id="tut-title"></b><p id="tut-text"></p></div>
+      <div id="tut-tap" class="tut-tap hidden"></div>
+      <button type="button" id="tut-skip" class="tut-skip">Eğitimi geç</button>
+    </div>
     <div id="over" class="overlay hidden">
       <div class="sheet" role="dialog" aria-labelledby="o-title">
         <div class="sheet-head">
@@ -290,7 +296,10 @@
       <div class="digits" id="hp-pin"><b>-</b><b>-</b><b>-</b><b>-</b></div>
     </div>
     <div class="h-ctrl">
-      <span id="hp-status" class="pill waiting"><i class="dot"></i><span>Beklemede</span></span>
+      <div class="h-ctrl-top">
+        <span id="hp-status" class="pill waiting"><i class="dot"></i><span>Beklemede</span></span>
+        <a class="h-screen-link" href="?mode=screen" target="_blank" rel="noopener"><svg class="ic sm" aria-hidden="true"><use href="#i-trophy"/></svg>Sahne ekranını aç</a>
+      </div>
       <div class="btns">
         <button data-op="start"><svg class="ic sm" aria-hidden="true"><use href="#i-play"/></svg>Başlat</button>
         <button data-op="stop"><svg class="ic sm" aria-hidden="true"><use href="#i-pause"/></svg>Durdur</button>
@@ -310,6 +319,30 @@
       <div id="hp-list"></div>
     </aside>
   </main>
+</section>
+
+<section id="v-screen">
+  <div class="sc-join">
+    <div class="sc-brand">
+      <svg class="mascot" aria-hidden="true"><use href="#mascot"/></svg>
+      <div><h1>Cloud Jumper</h1><p>Telefonunla okut, hemen katıl</p></div>
+    </div>
+    <div class="sc-qr" id="sc-qr"></div>
+    <p class="sc-url" id="sc-url"></p>
+    <p class="sc-warn hidden" id="sc-warn">Bu adres telefonlardan açılmaz. Sayfayı bilgisayarın ağ adresiyle aç.</p>
+    <div class="sc-pin"><span>PIN</span><div class="digits" id="sc-pin"><b>-</b><b>-</b><b>-</b><b>-</b></div></div>
+  </div>
+  <div class="sc-board">
+    <div class="sc-head">
+      <h2>İlk 5</h2>
+      <span id="sc-status" class="pill waiting"><i class="dot waiting"></i><span>Bağlanıyor</span></span>
+    </div>
+    <ol id="sc-top"></ol>
+    <div class="sc-foot">
+      <span id="sc-count"></span>
+      <span class="sc-prize"><svg class="ic" aria-hidden="true"><use href="#i-gamepad"/></svg>Birinciye <b>GTA 6</b></span>
+    </div>
+  </div>
 </section>
 
 <button id="hostBtn" type="button" aria-label="Host girişi" title="Host girişi"><svg class="ic sm" aria-hidden="true"><use href="#i-lock"/></svg></button>
@@ -355,6 +388,7 @@
 <script src="assets/js/data.js"></script>
 <script src="assets/js/audio.js"></script>
 <script src="assets/js/game.js"></script>
+<script src="assets/js/qr.js"></script>
 <script src="assets/js/app.js"></script>
 </body>
 </html>

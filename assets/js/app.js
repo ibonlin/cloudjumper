@@ -83,7 +83,7 @@ const Player = (() => {
     if (!/^\d{4}$/.test(pin)) { pinFail('PIN 4 haneli olmalı. Sahnedeki büyük ekrana bak.'); return $('#j-pin').focus(); }
     const btn = $('#j-btn'); btn.disabled = true;
     try {
-      const r = await api('join', { uuid: st.uuid, name, pin, device: await deviceInfo() });
+      const r = await api('join', { uuid: st.uuid, name, pin, device: await deviceInfo() }, { retries: 2 });
       if (r.renamed) toast(`Uygunsuz isim tespit edildi. Adın "${r.me.name}" olarak değiştirildi.`, 'warn', 5000);
       st.me = r.me; st.wasJoined = true;
       await refresh();
@@ -95,11 +95,24 @@ const Player = (() => {
     } finally { btn.disabled = false; }
   }
 
+  const TUT_KEY = 'cj_tutorial_done';
+  function tutorial(thenPlay) {
+    Sfx.unlock();
+    st.inGame = true; $('#over').classList.add('hidden'); show('game');
+    Game.tutorial(() => {
+      localStorage.setItem(TUT_KEY, '1'); st.inGame = false;
+      if (thenPlay) play();
+      else { show(st.me ? 'lobby' : 'join'); refresh(); }
+    });
+  }
+
   async function play() {
     Sfx.unlock();
+    if (!localStorage.getItem(TUT_KEY)) return tutorial(true);
     const btn = $('#btn-play'); btn.disabled = true;
     try {
-      const r = await api('start_run', { uuid: st.uuid });
+      const req = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
+      const r = await api('start_run', { uuid: st.uuid, req }, { retries: 2 });
       st.inGame = true; $('#over').classList.add('hidden'); show('game');
       Game.start(r.token, r.lives, st.me ? st.me.best : 0, onGameEnd);
     } catch (e) {
@@ -156,6 +169,9 @@ const Player = (() => {
     pinIn.addEventListener('focus', () => { Buddy.look('down'); if ($('#j-name').value.trim()) guide('pin'); });
     [$('#j-name'), pinIn].forEach(el => el.addEventListener('blur', () => Buddy.look('')));
     $('#btn-play').addEventListener('click', play);
+    $('#btn-tut').addEventListener('click', () => tutorial(false));
+    const qpin = new URLSearchParams(location.search).get('pin');
+    if (/^\d{4}$/.test(qpin || '')) { pinIn.value = qpin; paintPin(); history.replaceState(null, '', location.pathname); }
     $('#o-again').addEventListener('click', () => { st.inGame = false; play(); });
     $('#o-lobby').addEventListener('click', () => { st.inGame = false; $('#over').classList.add('hidden'); show('lobby'); refresh(); });
     bus.on(refresh);
@@ -172,7 +188,7 @@ const Host = (() => {
   let data = null, renameUuid = null, started = false;
   const STATUS = { running: 'Oyun açık', waiting: 'Başlatılmayı bekliyor', stopped: 'Durduruldu' };
 
-  function openLogin(onHostPage) {
+  function openLogin(onOk) {
     const dlg = $('#dlg-login'), pw = $('#lg-pw'), err = $('#lg-err');
     err.textContent = ''; pw.value = '';
     dlg.onclose = null;
@@ -182,10 +198,10 @@ const Host = (() => {
         await api('host_state', { key: pw.value });
         key = pw.value; sessionStorage.setItem('cj_host_key', key);
         dlg.close('ok');
-        if (onHostPage) start(); else location.href = location.pathname + '?mode=host';
+        if (onOk) onOk(); else location.href = location.pathname + '?mode=host';
       } catch (ex) { err.textContent = ex.code === 'forbidden' ? 'Şifre hatalı' : ex.message; }
     };
-    dlg.onclose = () => { if (dlg.returnValue !== 'ok' && onHostPage && !key) location.href = location.pathname; };
+    dlg.onclose = () => { if (dlg.returnValue !== 'ok' && onOk && !key) location.href = location.pathname; };
     dlg.showModal(); pw.focus();
   }
 
@@ -193,7 +209,7 @@ const Host = (() => {
     if (!key) return;
     try { data = await api('host_state', { key }); render(); }
     catch (e) {
-      if (e.code === 'forbidden') { key = ''; sessionStorage.removeItem('cj_host_key'); openLogin(true); }
+      if (e.code === 'forbidden') { key = ''; sessionStorage.removeItem('cj_host_key'); openLogin(start); }
       else { const p = $('#hp-status'); p.className = 'pill offline'; p.innerHTML = '<i class="dot stopped"></i><span>Bağlantı yok</span>'; }
     }
   }
@@ -337,10 +353,83 @@ const Host = (() => {
       if ($('#dlg-rename').returnValue === 'ok' && renameUuid) act('rename', { uuid: renameUuid, name: $('#rn-input').value });
       renameUuid = null;
     });
-    if (key) start(); else openLogin(true);
+    if (key) start(); else openLogin(start);
   }
-  return { boot, openLogin };
+  return { boot, openLogin, forget() { key = ''; sessionStorage.removeItem('cj_host_key'); } };
+})();
+
+const Screen = (() => {
+  const STATUS = { running: 'Oyun açık', waiting: 'Başlamak üzere', stopped: 'Oyun durdu' };
+  let started = false, qrFor = '';
+  const joinUrl = pin => location.origin + location.pathname + '?pin=' + pin;
+
+  async function refresh() {
+    const key = sessionStorage.getItem('cj_host_key');
+    if (!key) return;
+    try { render(await api('host_state', { key })); }
+    catch (e) {
+      if (e.code === 'forbidden') { Host.forget(); Host.openLogin(start); return; }
+      const p = $('#sc-status'); p.className = 'pill offline'; p.innerHTML = '<i class="dot stopped"></i><span>Bağlantı yok</span>';
+    }
+  }
+
+  function render({ event, players }) {
+    const url = joinUrl(event.pin);
+    if (url !== qrFor) {
+      qrFor = url;
+      $('#sc-qr').innerHTML = QR.svg(url);
+      $('#sc-url').textContent = location.host + location.pathname;
+      $('#sc-warn').classList.toggle('hidden', !/^(localhost|127\.|\[::1\])/.test(location.hostname));
+    }
+    $('#sc-pin').innerHTML = [...event.pin].map(d => `<b>${d}</b>`).join('');
+    const p = $('#sc-status'); p.className = 'pill ' + event.status;
+    p.innerHTML = `<i class="dot ${event.status}"></i><span>${STATUS[event.status] || esc(event.status)}</span>`;
+    $('#sc-count').textContent = players.length ? `${players.length} kişi yarışta` : 'İlk katılan sen ol';
+    renderTop(players.filter(x => x.best > 0).slice(0, 5));
+  }
+
+  function renderTop(top) {
+    const ol = $('#sc-top'), old = [...ol.children];
+    const before = new Map(old.map(li => [li.dataset.uuid, li.getBoundingClientRect().top]));
+    const rows = top.map((pl, i) => {
+      let li = old.find(x => x.dataset.uuid === pl.uuid);
+      if (!li) {
+        li = document.createElement('li'); li.dataset.uuid = pl.uuid; li.className = 'enter';
+        li.innerHTML = '<span class="rk"></span><span class="nm"></span><span class="sc"></span>';
+        li.addEventListener('animationend', e => li.classList.remove(e.target === li ? 'enter' : 'bump'));
+      } else if (li.dataset.score !== String(pl.best)) {
+        li.classList.remove('bump'); void li.offsetWidth; li.classList.add('bump');
+      }
+      li.dataset.score = pl.best;
+      ['p1', 'p2', 'p3'].forEach((c, k) => li.classList.toggle(c, i === k));
+      li.querySelector('.rk').textContent = i + 1;
+      li.querySelector('.nm').textContent = pl.name;
+      li.querySelector('.sc').textContent = fmtTR(pl.best);
+      return li;
+    });
+    if (rows.length) ol.replaceChildren(...rows);
+    else ol.innerHTML = '<li class="empty">İlk skor geldiğinde burada görünecek.</li>';
+    rows.forEach(li => {
+      const from = before.get(li.dataset.uuid), dy = from === undefined ? 0 : from - li.getBoundingClientRect().top;
+      if (Math.abs(dy) > 1) li.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 650, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    });
+  }
+
+  function start() {
+    if (started) return; started = true;
+    refresh();
+    setInterval(refresh, CONFIG.HOST_POLL_MS);
+    bus.on(refresh);
+  }
+  function boot() {
+    document.body.className = 'screen-mode';
+    $('#app').classList.add('hidden'); $('#hostBtn').classList.add('hidden');
+    $('#v-screen').classList.add('active');
+    if (sessionStorage.getItem('cj_host_key')) start(); else Host.openLogin(start);
+  }
+  return { boot };
 })();
 
 $('#hostBtn').addEventListener('click', () => Host.openLogin(false));
-if (new URLSearchParams(location.search).get('mode') === 'host') Host.boot(); else Player.boot();
+const MODE = new URLSearchParams(location.search).get('mode');
+if (MODE === 'host') Host.boot(); else if (MODE === 'screen') Screen.boot(); else Player.boot();

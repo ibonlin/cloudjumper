@@ -12,7 +12,7 @@ const CONFIG = {
 const THEMES = {
   city: {
     labels: ['OTEL', 'KAFE', 'SİNEMA', 'FIRIN', 'ECZANE', 'KİTAPÇI', 'LOKANTA', 'BERBER'],
-    t: { lowLat: 'Tam zamanında', optimal: 'Kusursuz', speedUp: 'Rüzgâr hızlandı, hız %15 arttı', storm: 'Fırtına' },
+    t: { lowLat: 'Tam zamanında', near: ['Kusursuz', 'Çok iyi', 'İyi'], speedUp: 'Rüzgâr hızlandı, hız %15 arttı', storm: 'Fırtına' },
     reasons: {
       wall: ['Binaya çarptın', 'Yeterince yükselmedin, bir blok daha lazımdı.', 'alert'],
       fall: ['Sokağa düştün', 'Karşı çatıya ulaşamadın.', 'alert'],
@@ -21,13 +21,13 @@ const THEMES = {
     },
     how: [
       ['Dokun, yüksel', 'Her dokunuşta altına bir bulut bloğu koyar, bir kat yükselirsin. Binaya çarpan alt bloklar kopar.'],
-      ['Son anda tamamla', 'Binadan hemen önce koyduğun son blok bonus verir. Tam gereken kadar blokla geçersen ekstra puan.'],
+      ['Tam blokla geç', 'Binaya tam gereken kadar blokla gir: +20. Bir fazlası +10, iki fazlası +5. Üst üste iyi geçişler komboyu büyütür.'],
       ['Fırtınaya değme', 'Fazla yükselirsen fırtına ve sarkan kara bulutlar seni çarpar. 3 hakkın var.'],
     ],
   },
   aws: {
     labels: ['S3', 'EC2', 'Lambda'],
-    t: { lowLat: 'Low Latency', optimal: 'Optimal Scaling', speedUp: 'Trafik arttı, hız %15 yükseldi', storm: 'DDoS fırtınası' },
+    t: { lowLat: 'Low Latency', near: ['Optimal Scaling', 'Neredeyse optimal', 'İdare eder'], speedUp: 'Trafik arttı, hız %15 yükseldi', storm: 'DDoS fırtınası' },
     reasons: {
       wall: ['Sunucu duvarına çarptın', 'Yeterince blok koymadın, Auto-Scaling yetersiz kaldı.', 'alert'],
       fall: ['Downtime uçurumuna düştün', 'Servis kesintisi: karşı sunucuya ulaşamadın.', 'alert'],
@@ -36,7 +36,7 @@ const THEMES = {
     },
     how: [
       ['Dokun, yüksel', 'Her dokunuşta altına bir bulut bloğu koyar, bir kat yükselirsin. Duvara çarpan alt bloklar kopar.'],
-      ['Son anda tamamla', 'Duvardan hemen önce koyduğun son blok Low Latency bonusu verir. Tam gereken kadar blokla geçersen ekstra puan.'],
+      ['Tam blokla geç', 'Duvara tam gereken kadar blokla gir: +20 Optimal Scaling. Bir fazlası +10, iki fazlası +5. Son anda koyduğun blok Low Latency bonusu da verir.'],
       ['Fırtınaya değme', 'Fazla yükselirsen DDoS fırtınası ve sarkan DDoS blokları seni yakar. 3 hakkın var.'],
     ],
   },
@@ -50,10 +50,11 @@ const RULES = {
   MAX_SEC: 180, MAX_LIVES: 3, PER_SEC: 12.375,
   S0: 140, SPEED_STEP: 1.15, STEP_SEC: 30,
   MIN_PITCH: 96,
-  LOW_LAT_MAX: 50, LOW_LAT_K: 1.37, OPTIMAL: 33.333,
+  LOW_LAT_MAX: 50, LOW_LAT_K: 1.37,
+  EXTRA_PTS: [20, 10, 5], // tam blok, 1 fazla, 2 fazla
 };
 const COMBO = [1.00, 1.15, 1.35, 1.60, 2.00];
-const MAX_LANDING_PTS = (RULES.LOW_LAT_MAX + RULES.OPTIMAL) * COMBO[COMBO.length - 1];
+const MAX_LANDING_PTS = (RULES.LOW_LAT_MAX + RULES.EXTRA_PTS[0]) * COMBO[COMBO.length - 1];
 
 function maxDistance(d) {
   let dist = 0;

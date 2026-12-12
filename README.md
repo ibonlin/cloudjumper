@@ -4,6 +4,9 @@ AWS Kulübü canlı etkinliği için mobil yarışma oyunu. Oyuncular telefondan
 
 - Oyuncu ekranı: `/`
 - Host ekranı: `/?mode=host` (ya da giriş ekranının sağ altındaki kilit)
+- Sahne ekranı: `/?mode=screen` (projeksiyon için katılım QR'ı, PIN ve canlı ilk 5; host şifresiyle açılır)
+
+QR kodu `/?pin=XXXX` adresini taşır, telefonda PIN kendiliğinden dolar.
 
 ## Yapı
 
@@ -15,7 +18,8 @@ assets/js/util.js     yardımcılar, isim filtresi, cihaz bilgisi
 assets/js/data.js     veri katmanı (yerel test veya api.php)
 assets/js/audio.js    ses efektleri ve müzik
 assets/js/game.js     oyun motoru
-assets/js/app.js      oyuncu ve host ekranları
+assets/js/qr.js       QR kod üretici (bağımlılıksız)
+assets/js/app.js      oyuncu, host ve sahne ekranları
 api.php               PHP + MySQL backend, tabloları kendisi kurar
 api.config.example.php
 tools/build-cpanel.py cPanel paketi üretir
@@ -32,6 +36,8 @@ python -m http.server 8765
 ```
 
 Yerel test host şifresi: `aws2026` (`setup.js`, yalnızca yerel mod).
+
+Oyunu baştan sona izlemek için `http://localhost:8765/?noclip` aç: oyun kendi kendine oynar, engeller öldürmez. Bu mod yalnızca `USE_DATABASE: false` iken çalışır; canlı sitede etkisizdir.
 
 ## cPanel'e kurulum
 
@@ -60,7 +66,9 @@ Güncellemeden sonra Cloudflare kullanılıyorsa **Caching → Purge Everything*
 
 ## Puanlama ve hile koruması
 
-Puan saniye başı 12.375, son blok duvara yakın konursa `50 − mesafe × 1.37` bonus, tam gereken blokla geçişte +33.333 ve 1.00x → 2.00x kombo çarpanıyla hesaplanır. Sunucu her oyun için tek kullanımlık bir oturum anahtarı verir; süre 180 saniyeyi, gerçek geçen süreyi veya teorik maksimum skoru aşan sonuçları reddeder.
+Puan saniye başı 12.375 artar. Binaya tam gereken blokla girmek +20, bir fazlasıyla +10, iki fazlasıyla +5 verir; son blok binaya yakın konursa `50 − mesafe × 1.37` ek bonus gelir. Tam ya da bir fazla blokla her geçiş komboyu bir kademe büyütür (1.00x → 2.00x), üç ve daha fazla fazlalık bir kademe düşürür. Bonuslar kombo çarpanıyla çarpılır. Süre dolunca fırtına diner ve tur kutlamayla biter.
+
+Her cihazda ilk "Oyna"ya basıldığında önce kısa bir eğitim bölümü açılır (dokunma, iki kat, alçak çatı, boşluk, sarkan bulut, bonus). Eğitim hak harcamaz, atlanabilir ve lobideki **Eğitimi oyna** ile tekrar açılabilir. Sunucu her oyun için tek kullanımlık bir oturum anahtarı verir; süre 180 saniyeyi, gerçek geçen süreyi veya teorik maksimum skoru aşan sonuçları reddeder.
 
 `setup.js` içindeki `RULES` ile `api.php` başındaki sabitler aynı kalmalıdır; biri değişirse diğeri de değişmeli.
 
